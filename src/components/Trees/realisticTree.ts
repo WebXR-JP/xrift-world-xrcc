@@ -78,7 +78,14 @@ function buildTube(spec: TubeSpec): BufferGeometry {
         p.y + (normal.y * Math.cos(a) + binormal.y * Math.sin(a)) * radii[i],
         p.z + (normal.z * Math.cos(a) + binormal.z * Math.sin(a)) * radii[i],
       )
-      cols.push(cr, cg, cb)
+      // 樹皮の模様: 周方向の縦縞 + 高さ方向のうねり（頂点カラーに焼き込むので
+      // unlit の実描画でも impostor ベイクでも同じ模様になる）
+      const t = i / segCount
+      const streak =
+        Math.sin(a * 5 + i * 0.8) * 0.6 + Math.sin(a * 9 - i * 1.7) * 0.4
+      const band = Math.sin(t * 22 + Math.sin(a * 3.0) * 0.6) * 0.5
+      const shade = 1 + streak * 0.13 + band * 0.07
+      cols.push(cr * shade, cg * shade, cb * shade)
     }
   }
 

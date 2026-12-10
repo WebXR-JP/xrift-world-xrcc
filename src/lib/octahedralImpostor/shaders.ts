@@ -264,7 +264,9 @@ vec4 blendedColor = sprite1 * vSpritesWeight.x + sprite2 * vSpritesWeight.y + sp
 
 if (blendedColor.a <= alphaClamp) discard;
 
-blendedColor = vec4(impostorSRGBToLinear(blendedColor.rgb), 1.0);
+// ミップで透明部（黒）が混ざった分をアルファで割って補正してから
+// sRGB デコードする（この補正がないと impostor が実物より暗くなる）
+blendedColor = vec4(impostorSRGBToLinear(blendedColor.rgb / blendedColor.a), 1.0);
 `
 
 /** impostor: normal_fragment_begin の代替（MeshBasicMaterial では使われない） */
