@@ -88,27 +88,27 @@ const fragmentShader = /* glsl */ `
     float farSlope = mix(0.12, 0.29, ridgeProfile(az, 111.0));
     float nearSlope = mix(0.02, 0.07, ridgeProfile(az, 777.0));
 
-    vec3 col;
     if (elev > farSlope) {
       // 稜線より上は空 → 破棄して Skybox（星空）を見せる
       discard;
-    } else if (elev > nearSlope + HAZE_BAND) {
-      // 遠い山の山体（稜線に向かってわずかに明るく=月光）
-      float t = clamp(
-        (elev - (nearSlope + HAZE_BAND)) /
-          max(farSlope - nearSlope - HAZE_BAND, 0.001),
-        0.0,
-        1.0
-      );
-      col = mix(uPeakDark, uPeakLight, t * 0.7);
-    } else if (elev > nearSlope) {
-      // 丘と山の間の霧の帯
-      col = uFogColor;
-    } else {
-      // 近い丘（稜線直下は霧に溶ける）
-      float haze = smoothstep(nearSlope, nearSlope - 0.03, elev);
-      col = mix(uFogColor, uHillColor, haze);
     }
+
+    // 霧の基本色（fog 色を山に馴染むよう一段暗く落としたもの）
+    vec3 hazeCol = mix(uFogColor, uPeakDark, 0.45);
+
+    // 遠い山の山体: 裾は霧に溶け、稜線に向かってゆっくり濃くなる
+    float mT = clamp(
+      (elev - nearSlope) / max(farSlope - nearSlope, 0.001),
+      0.0,
+      1.0
+    );
+    float mountainDensity = smoothstep(0.0, 0.6, mT);
+    vec3 mountainCol = mix(uPeakDark, uPeakLight, pow(mT, 1.6) * 0.6);
+    vec3 col = mix(hazeCol, mountainCol, mountainDensity);
+
+    // 近い丘: 稜線より下に暗いシルエット（縁は霧に緩やかに溶ける）
+    float hillDensity = 1.0 - smoothstep(nearSlope - 0.02, nearSlope + 0.015, elev);
+    col = mix(col, uHillColor, hillDensity * 0.9);
 
     gl_FragColor = vec4(col, 1.0);
 
