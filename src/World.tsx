@@ -71,8 +71,8 @@ export const World: React.FC<WorldProps> = ({
       {/* Skybox - 360度パノラマ背景 */}
       <Skybox radius={500} />
 
-      {/* 遠景の山（fog なしのシルエット帯。根元を fog 色に合わせる） */}
-      <DistantMountains fogColor="#636B81" />
+      {/* 遠景の山（方向ベースのシェーダー。奥の山=暗い単色 / 手前の山=少し明るい単色） */}
+      <DistantMountains />
 
       {/* 環境光 */}
       <ambientLight intensity={0.4} color="#b6e4ff" />
@@ -80,8 +80,8 @@ export const World: React.FC<WorldProps> = ({
       {/* BGM - 虫の鳴き声 */}
       <BackgroundAudio src="insects_sing_in_fall.mp3" volume={0.01} loop />
 
-      {/* プレイヤーのスポーン地点（小道の先） */}
-      <SpawnPoint position={[worldSize * 1.2, 0, worldSize * 1.2]} yaw={45} />
+      {/* プレイヤーのスポーン地点（小道の先）※山の確認のため一時的に外向き */}
+      <SpawnPoint position={[worldSize * 1.2, 0, worldSize * 1.2]} yaw={225} />
 
       {/* 地面（茶色・全面） */}
       <RigidBody type="fixed" colliders="trimesh" restitution={0} friction={0}>
