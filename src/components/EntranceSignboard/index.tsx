@@ -1,6 +1,7 @@
 import { TagBoard, useXRift } from "@xrift/world-components";
 import { useTexture } from "@react-three/drei";
 import { MirrorWithSwitch } from "../MirrorWithSwitch";
+import { TagBoardPersistence } from "../TagBoardPersistence";
 import { WoodenSignboard } from "../WoodenSignboard";
 
 export interface EntranceSignboardProps {
@@ -17,6 +18,7 @@ export const EntranceSignboard: React.FC<EntranceSignboardProps> = ({
       <XrccLogo position={[-0.98, 0.69, 0]} />
       <group position={[-1, -0.65, 0]} scale={0.6}>
         <TagBoard instanceStateKey="entrance-tagboard" />
+        <TagBoardPersistence instanceStateKey="entrance-tagboard" />
       </group>
       <MirrorWithSwitch
         switchId="entrance-mirror"
