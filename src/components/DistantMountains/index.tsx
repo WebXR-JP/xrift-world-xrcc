@@ -19,6 +19,8 @@ interface RidgeSpec {
   radiusOut: number
   /** 山頂の高さの基準（メートル） */
   baseHeight: number
+  /** 山頂の高さに足すオフセット（遠い層を常に近い層より上に出すためのマージン） */
+  heightOffset?: number
   seed: number
   /** 根元の色（fog 色に合わせる） */
   fogColor: string
@@ -87,7 +89,7 @@ function buildRidge(spec: RidgeSpec): BufferGeometry {
       Math.sin(a * 23 + p4) * 0.07
     const v = Math.pow((n + 1) / 2, 1.8)
 
-    const h = baseHeight * (0.35 + 0.65 * v)
+    const h = baseHeight * (0.35 + 0.65 * v) + (spec.heightOffset ?? 0)
     const cosA = Math.cos(a)
     const sinA = Math.sin(a)
 
@@ -137,22 +139,25 @@ export const DistantMountains: React.FC<DistantMountainsProps> = ({
       return { geo, mat }
     }
     return [
-      // 遠い層: 明るく（大気の見え方）、高く。
-      // 裾の開始半径を近い層より奥にして、裾の重なりでの z-fighting を避ける
+      // 遠い層: 400m まで押し出した高い山脈。
+      // 最悪のプレイヤー位置でも最低仰角が近い層の最高仰角を上回るため、
+      // 2層の稜線が交差しない（丘と山の間に霧の帯が挟まる）
       build({
-        radiusIn: 55,
-        radiusOut: 260,
-        baseHeight: 62,
+        radiusIn: 60,
+        radiusOut: 400,
+        baseHeight: 110,
+        heightOffset: 10,
         seed: 111,
         fogColor,
         peakColorDark: '#39435c',
         peakColorLight: '#4e5a74',
       }),
-      // 近い層: 暗く、低く
+      // 近い層: 暗く、低い丘
       build({
         radiusIn: 39,
         radiusOut: 170,
-        baseHeight: 30,
+        baseHeight: 12,
+        heightOffset: 0,
         seed: 777,
         fogColor,
         peakColorDark: '#232c42',
