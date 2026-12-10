@@ -72,7 +72,8 @@ const generateTreePositions = (
     positions.push({
       x,
       z,
-      scale: 1.0 + seededRandom(i * 3) * 0.6,
+      // 大きさにムラを出す: べき分布で小ぶり〜大きめに幅広く振る
+      scale: 0.75 + Math.pow(seededRandom(i * 3), 1.4) * 1.15,
       rotation: seededRandom(i * 4) * Math.PI * 2,
     })
   }
