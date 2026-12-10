@@ -34,6 +34,8 @@ export const MirrorWithSwitch: React.FC<MirrorWithSwitchProps> = ({
     <group position={position} rotation={rotation}>
       {power ? (
         <Mirror
+          position={[0, 0, 0]}
+          rotation={[0, 0, 0]}
           size={size}
           textureResolution={textureResolution}
           lodDistance={lodDistance}
