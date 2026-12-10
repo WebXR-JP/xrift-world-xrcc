@@ -96,15 +96,14 @@ const fragmentShader = /* glsl */ `
     // 霧の基本色（fog 色を山に馴染むよう一段暗く落としたもの）
     vec3 hazeCol = mix(uFogColor, uPeakDark, 0.45);
 
-    // 遠い山の山体: 裾は霧に溶け、稜線に向かってゆっくり濃くなる
+    // 遠い山の山体: 裾は霧で明るく（大気透視）、稜線に向かって引き締めて暗く
     float mT = clamp(
       (elev - nearSlope) / max(farSlope - nearSlope, 0.001),
       0.0,
       1.0
     );
-    float mountainDensity = smoothstep(0.0, 0.6, mT);
-    vec3 mountainCol = mix(uPeakDark, uPeakLight, pow(mT, 1.6) * 0.6);
-    vec3 col = mix(hazeCol, mountainCol, mountainDensity);
+    vec3 ridgeCol = mix(uPeakDark, uPeakLight, 0.3);
+    vec3 col = mix(hazeCol, ridgeCol, smoothstep(0.0, 0.45, mT));
 
     // 近い丘: 稜線より下に暗いシルエット（縁は霧に緩やかに溶ける）
     float hillDensity = 1.0 - smoothstep(nearSlope - 0.02, nearSlope + 0.015, elev);
