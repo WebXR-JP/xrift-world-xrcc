@@ -250,6 +250,8 @@ const vertexShader = `
   varying float vColorShift;
   varying float vHeightScale;
   varying vec3 vWorldPosition;
+  varying vec3 vViewPosition;
+  varying vec3 vUpView;
 
   void main() {
     vHeight = aHeight;
@@ -283,6 +285,9 @@ const vertexShader = `
     vWorldPosition = (modelMatrix * vec4(worldPos, 1.0)).xyz;
 
     vec4 mvPosition = modelViewMatrix * vec4(worldPos, 1.0);
+    vViewPosition = mvPosition.xyz;
+    // ワールド上向きのビュー空間表現（頂点ごとに1回だけ計算）
+    vUpView = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
     gl_Position = projectionMatrix * mvPosition;
 
     #include <fog_vertex>
@@ -301,6 +306,8 @@ const fragmentShader = `
   varying float vColorShift;
   varying float vHeightScale;
   varying vec3 vWorldPosition;
+  varying vec3 vViewPosition;
+  varying vec3 vUpView;
 
   void main() {
     // 高さによる色グラデーション（短い草ほど明るい色寄り）
@@ -313,13 +320,14 @@ const fragmentShader = `
     vec3 coolShift = vec3(-0.03, 0.02, 0.04);
     grassColor += mix(warmShift, coolShift, vColorShift);
 
-    // ライティング計算（Ground と同じパターン）
+    // ライティング計算（Ground と同じパターン。ビュー空間で計算し、
+    // ピクセル毎の inverse(viewMatrix) を回避）
     vec3 lighting = ambientLightColor;
 
     #if NUM_POINT_LIGHTS > 0
+      vec3 upView = normalize(vUpView);
       for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
-        vec3 lightWorldPos = (inverse(viewMatrix) * vec4(pointLights[i].position, 1.0)).xyz;
-        vec3 lightDir = lightWorldPos - vWorldPosition;
+        vec3 lightDir = pointLights[i].position - vViewPosition;
         float lightDistance = length(lightDir);
         lightDir = normalize(lightDir);
 
@@ -331,7 +339,7 @@ const fragmentShader = `
         }
 
         // 草は上向き法線で近似
-        float diff = max(dot(vec3(0.0, 1.0, 0.0), lightDir), 0.0);
+        float diff = max(dot(upView, lightDir), 0.0);
         lighting += pointLights[i].color * diff * distanceFalloff;
       }
     #endif
