@@ -25,6 +25,9 @@
       "rapier.es-*.js",
       "rapier-*.js",
       "hls-*.js"
-    ]
+    ],
+    "permissions": {
+      "allowedDomains": ["api.xrift.net"]
+    }
   }
 }

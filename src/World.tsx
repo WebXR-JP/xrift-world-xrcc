@@ -1,7 +1,6 @@
 import {
   SpawnPoint,
   ScreenShareDisplay,
-  Portal,
 } from "@xrift/world-components";
 import { RigidBody } from "@react-three/rapier";
 import { useThree } from "@react-three/fiber";
@@ -15,6 +14,7 @@ import { Ground } from "./components/Ground";
 import { Skybox } from "./components/Skybox";
 import { StreetLight } from "./components/StreetLight";
 import { Trees } from "./components/Trees";
+import { TrendingPortals } from "./components/TrendingPortals";
 import { VideoWall } from "./components/VideoWall";
 import { WoodenSignboard } from "./components/WoodenSignboard";
 import { COLORS, WORLD_CONFIG } from "./constants";
@@ -23,29 +23,24 @@ import { COLORS, WORLD_CONFIG } from "./constants";
 const PORTAL_SPACING = 2.5;
 
 // x, z は角の方向（±1）、rotationY はワールド中心を向く回転
-// 行き先は worldId で指定する（くぐると空いている部屋に合流、無ければ作成される）
+// 行き先は XRift の「トレンド」上位ワールド（/api/worlds?sort=trending）。
+// 北東に1〜3位、南西に4〜6位を並べる
 const PORTAL_CORNERS = [
   {
-    // 北東
+    // 北東（スポーンから歩くと1位から順に見えるよう行内を反転）
     x: 1,
     z: -1,
     rotationY: -Math.PI / 4,
-    worldIds: [
-      "c12b97a7-2d07-4c76-85fb-c3dfd0a0e380", // のらねこび自然科学館
-      "bbfdfefe-f572-468e-8cd2-1884205d3e1c", // PONG PONG BATTLER
-      "b80fca9c-2d69-4b36-8cb4-e99061175cd8", // カートクラブ
-    ],
+    startIndex: 0,
+    reversed: true,
   },
   {
     // 南西
     x: -1,
     z: 1,
     rotationY: (Math.PI * 3) / 4,
-    worldIds: [
-      "e945aa6c-5ab1-4d7c-963c-ec6f0bac1299", // XRiftStudio Tutorial
-      "41100e01-be41-4ee4-81eb-11a30c4f927c", // 3DGS Gallery Island
-      "34deb9ee-732a-4af3-ad75-541413a00caf", // Space Elevator
-    ],
+    startIndex: 3,
+    reversed: false,
   },
 ] as const;
 
@@ -143,25 +138,17 @@ export const World: React.FC<WorldProps> = ({
       />
 
       {/* ポータル（北東・南西の照明の間に3基ずつ） */}
-      {PORTAL_CORNERS.map(({ worldIds, x, z, rotationY }) =>
-        worldIds.map((worldId, i) => {
-          // 中心方向と直交する向きに、真ん中を基準に左右へずらす
-          const offset =
-            (i - (worldIds.length - 1) / 2) * PORTAL_SPACING * Math.SQRT1_2;
-          return (
-            <Portal
-              key={worldId}
-              worldId={worldId}
-              position={[
-                x * worldSize * 0.6 - z * offset,
-                0,
-                z * worldSize * 0.6 + x * offset,
-              ]}
-              rotation={[0, rotationY, 0]}
-            />
-          );
-        }),
-      )}
+      {PORTAL_CORNERS.map(({ startIndex, reversed, x, z, rotationY }) => (
+        <TrendingPortals
+          key={startIndex}
+          startIndex={startIndex}
+          count={3}
+          reversed={reversed}
+          spacing={PORTAL_SPACING}
+          position={[x * worldSize * 0.6, 0, z * worldSize * 0.6]}
+          rotation={[0, rotationY, 0]}
+        />
+      ))}
 
       {/* 入口の看板（ロゴ・TagBoard・ミラー） */}
       <EntranceSignboard
