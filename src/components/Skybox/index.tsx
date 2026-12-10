@@ -99,7 +99,7 @@ export const Skybox: React.FC<SkyboxProps> = ({ radius = 500 }) => {
 
   return (
     <mesh>
-      <sphereGeometry args={[radius, 60, 40]} />
+      <sphereGeometry args={[radius, 32, 20]} />
       <shaderMaterial
         ref={materialRef}
         vertexShader={vertexShader}

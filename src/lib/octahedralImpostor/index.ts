@@ -56,6 +56,8 @@ export interface CreateTextureAtlasParams {
   textureSize?: number
   spritesPerSide?: number
   cameraFactor?: number
+  /** 法線/深度アトラスを書き出すか（unlit impostor では不要） */
+  useNormal?: boolean
 }
 
 export interface TextureAtlas {
@@ -72,7 +74,7 @@ const _coords = new Vector2()
 const ORIGINAL_MATERIAL_KEY = 'octahedralImpostorOriginalMaterial'
 
 export function createTextureAtlas(params: CreateTextureAtlasParams): TextureAtlas {
-  const { renderer, target, useHemiOctahedron } = params
+  const { renderer, target, useHemiOctahedron, useNormal = true } = params
 
   if (!renderer) throw new Error('"renderer" is mandatory.')
   if (!target) throw new Error('"target" is mandatory.')
@@ -105,7 +107,6 @@ export function createTextureAtlas(params: CreateTextureAtlasParams): TextureAtl
     albedo: renderTarget.textures[0],
     normalDepth: renderTarget.textures[1],
   }
-
   function overrideTargetMaterial(target: Object3D): void {
     target.traverse((mesh) => {
       if ((mesh as Mesh).material) {
@@ -220,8 +221,11 @@ export function createTextureAtlas(params: CreateTextureAtlasParams): TextureAtl
     renderer.getScissor(_oldScissor)
     renderer.getViewport(_oldViewport)
 
+    // 法線アトラスが不要な場合は MRT を使わない（VRAM とベイク時間の節約）
+    const attachmentCount = useNormal ? 2 : 1
+
     const renderTarget = new WebGLRenderTarget(atlasSize, atlasSize, {
-      count: 2,
+      count: attachmentCount,
       generateMipmaps: true,
     })
 
@@ -233,10 +237,12 @@ export function createTextureAtlas(params: CreateTextureAtlasParams): TextureAtl
     renderTarget.textures[albedo].type = UnsignedByteType
     renderTarget.textures[albedo].colorSpace = LinearSRGBColorSpace
 
-    renderTarget.textures[normalDepth].minFilter = NearestMipMapNearestFilter
-    renderTarget.textures[normalDepth].magFilter = NearestFilter
-    renderTarget.textures[normalDepth].type = UnsignedByteType
-    renderTarget.textures[normalDepth].colorSpace = LinearSRGBColorSpace
+    if (useNormal) {
+      renderTarget.textures[normalDepth].minFilter = NearestMipMapNearestFilter
+      renderTarget.textures[normalDepth].magFilter = NearestFilter
+      renderTarget.textures[normalDepth].type = UnsignedByteType
+      renderTarget.textures[normalDepth].colorSpace = LinearSRGBColorSpace
+    }
 
     renderer.setRenderTarget(renderTarget)
     renderer.setScissorTest(true)
