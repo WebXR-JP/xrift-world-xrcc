@@ -109,7 +109,11 @@ export const World: React.FC<WorldProps> = ({
 
       {/* 木の看板（画面共有用） */}
       <WoodenSignboard position={[-5, 0, -5]} rotation={[0, Math.PI / 4, 0]}>
-        <ScreenShareDisplay id="screen-share-board" width={4.5} />
+        <ScreenShareDisplay
+          id="screen-share-board"
+          width={4.5}
+          placeholderImageUrl={`${baseUrl}screen-share-placeholder.png`}
+        />
       </WoodenSignboard>
 
       {/* 壁 + VideoPlayer */}
