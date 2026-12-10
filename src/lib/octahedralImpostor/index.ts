@@ -121,11 +121,12 @@ export function createTextureAtlas(params: CreateTextureAtlasParams): TextureAtl
   /**
    * ベイク用オーバーライドマテリアル。
    * diffuse × map × vertexColors を出力し、法線/深度を第2ターゲットに書き込む。
-   * 元実装は MeshStandardMaterial 系のプロパティを読むが、
-   * 本プロジェクトでは unlit + vertexColors の MeshBasicMaterial のみを想定している
+   * テクスチャは UV 変換なしで直接サンプリングし、alphaTest でカットアウトする
    */
   function createAtlasOverrideMaterial(material: MeshBasicMaterial): ShaderMaterial {
     const hasAlphaTest = material.alphaTest > 0
+    const hasMap = !!material.map
+    const useVertexColors = material.vertexColors === true
 
     const uniforms: { [uniform: string]: IUniform } = {
       diffuse: { value: material.color },
@@ -136,12 +137,19 @@ export function createTextureAtlas(params: CreateTextureAtlasParams): TextureAtl
       uniforms['alphaTest'] = { value: material.alphaTest }
     }
 
+    if (hasMap) {
+      uniforms['map'] = { value: material.map }
+    }
+
     const defines: { [key: string]: string } = {}
-    // vertexColors を有効化（cel 色を頂点カラーとして焼き込む）
-    const useVertexColors = material.vertexColors === true
     if (useVertexColors) {
       defines['USE_COLOR'] = ''
-      defines['USE_COLOR_ALPHA'] = ''
+    }
+    if (hasMap) {
+      defines['USE_MAP'] = ''
+    }
+    if (hasAlphaTest) {
+      defines['USE_ALPHATEST'] = ''
     }
 
     const shaderMaterial = new ShaderMaterial({

@@ -17,19 +17,23 @@ uniform float opacity;
 #include <normalmap_pars_fragment>
 #include <common>
 #include <color_pars_fragment>
-#include <uv_pars_fragment>
-#include <map_pars_fragment>
 #include <alphamap_pars_fragment>
 #include <alphatest_pars_fragment>
 #include <alphahash_pars_fragment>
+#ifdef USE_MAP
+uniform sampler2D map;
+#endif
 varying vec2 vHighPrecisionZW;
+varying vec2 vBakeUv;
 
 layout(location = 0) out vec4 gAlbedo;
 layout(location = 1) out vec4 gNormalDepth;
 
 void main() {
 	vec4 diffuseColor = vec4( diffuse, opacity );
-	#include <map_fragment>
+	#ifdef USE_MAP
+		diffuseColor *= texture2D( map, vBakeUv );
+	#endif
 	#include <color_fragment>
 	#include <alphamap_fragment>
 	#include <alphatest_fragment>
@@ -67,6 +71,7 @@ export const atlasVertexShader = /* glsl */ `
 #include <normal_pars_vertex>
 #include <color_pars_vertex>
 varying vec2 vHighPrecisionZW;
+varying vec2 vBakeUv;
 
 void main() {
 	#include <uv_vertex>
@@ -79,6 +84,7 @@ void main() {
 	#include <displacementmap_vertex>
 	#include <project_vertex>
 
+	vBakeUv = uv;
 	vHighPrecisionZW = gl_Position.zw;
 }
 `
