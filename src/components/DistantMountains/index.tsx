@@ -27,6 +27,8 @@ interface RidgeSpec {
   /** 山頂部の色（暗い側 / 明るい側。高さに応じて混ぜる） */
   peakColorDark: string
   peakColorLight: string
+  /** 帯の断面プロファイル（半径比 / 高さ比 / fog→peak の混ぜ率）。省略時は遠い層用の緩傾斜 */
+  rows?: { rT: number; yT: number; cT: number }[]
 }
 
 const makeRng = (seed: number) => {
@@ -68,9 +70,8 @@ function buildRidge(spec: RidgeSpec): BufferGeometry {
   const colors: number[] = []
   const indices: number[] = []
 
-  // 4行構成: 裾（fog色）→ すでに山の色が8割超える中間行 → 山頂。
-  // 裾の fog 色帯を薄くしてハードな境界線を作らない
-  const rowDefs: { rT: number; yT: number; cT: number }[] = [
+  // 帯の断面プロファイル。省略時は遠い層用の緩傾斜
+  const rowDefs = spec.rows ?? [
     { rT: 0.0, yT: 0, cT: 0 },
     { rT: 0.35, yT: 0.22, cT: 0.85 },
     { rT: 0.75, yT: 0.6, cT: 1 },
@@ -149,10 +150,10 @@ export const DistantMountains: React.FC<DistantMountainsProps> = ({
         heightOffset: 10,
         seed: 111,
         fogColor,
-        peakColorDark: '#39435c',
-        peakColorLight: '#4e5a74',
+        peakColorDark: '#282f40',
+        peakColorLight: '#373f51',
       }),
-      // 近い層: 暗く、低い丘
+      // 近い層: 暗く、低い丘。最初の25%で急上昇して平らに延長する急傾斜プロファイル
       build({
         radiusIn: 39,
         radiusOut: 170,
@@ -160,8 +161,14 @@ export const DistantMountains: React.FC<DistantMountainsProps> = ({
         heightOffset: 0,
         seed: 777,
         fogColor,
-        peakColorDark: '#232c42',
-        peakColorLight: '#39435c',
+        peakColorDark: '#191f2e',
+        peakColorLight: '#282f40',
+        rows: [
+          { rT: 0.0, yT: 0, cT: 0 },
+          { rT: 0.25, yT: 0.9, cT: 1 },
+          { rT: 0.5, yT: 1, cT: 1 },
+          { rT: 1.0, yT: 1, cT: 1 },
+        ],
       }),
     ]
   }, [fogColor])
