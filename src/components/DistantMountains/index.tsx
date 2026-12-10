@@ -70,8 +70,8 @@ const fragmentShader = /* glsl */ `
     float elev = dir.y; // 仰角の sin
 
     // 稜線の仰角スロープ（tan 近似）。
-    // 遠い山: 落ち着いた高さ（約6.9°〜16.7°）/ 近い丘: 低く（約2.3°〜6.3°）
-    float farSlope = mix(0.12, 0.29, ridgeProfile(az, 111.0));
+    // 遠い山: 落ち着いた高さ（約5.7°〜13.5°）/ 近い丘: 低く（約2.3°〜6.3°）
+    float farSlope = mix(0.10, 0.24, ridgeProfile(az, 111.0));
     float nearSlope = mix(0.04, 0.11, ridgeProfile(az, 777.0));
 
     if (elev > farSlope) {
@@ -80,9 +80,9 @@ const fragmentShader = /* glsl */ `
     }
 
     // 手前の山（少し明るい）をベースに、奥の山（暗い）を稜線より上に重ねる。
-    // どちらも単色。縁だけわずかな smoothstep でギザつきを抑える
+    // どちらも単色。縁はほぼ直線（幅0.0015 ≒ 画面数px分の軽いアンチエイリアス）
     vec3 col = uFarColor;
-    col = mix(uNearColor, col, smoothstep(nearSlope - 0.008, nearSlope + 0.008, elev));
+    col = mix(uNearColor, col, smoothstep(nearSlope - 0.0015, nearSlope + 0.0015, elev));
 
     gl_FragColor = vec4(col, 1.0);
 
