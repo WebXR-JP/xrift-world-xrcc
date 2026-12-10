@@ -318,7 +318,7 @@ export const Trees: React.FC<TreesProps> = ({
       baked.push(
         bakeOctahedralImpostor(gl, group, {
           spritesPerSide: 8,
-          textureSize: 1024,
+          textureSize: 512,
           useNormal: false,
           // ミップマップでアルファが平均化されても葉が消えないよう緩めに
           alphaClamp: 0.25,
@@ -380,13 +380,14 @@ export const Trees: React.FC<TreesProps> = ({
     if (!changed) return
     lodReady.current = true
 
+    // 実ジオメトリ側は「近い木だけをバッファ先頭に詰めて count を減らす」方式。
+    // スケール0の潰しではなく、遠い木の頂点シェーダ自体を走らせない
     const mat = new Matrix4()
     const pos = new Vector3()
     const quat = new Quaternion()
     const scl = new Vector3()
     const yAxis = new Vector3(0, 1, 0)
-    const impostorCounts = new Array<number>(VARIANT_COUNT).fill(0)
-    const groupIndices = new Array<number>(VARIANT_COUNT).fill(0)
+    const counts = new Array<number>(VARIANT_COUNT).fill(0)
 
     treePositions.forEach((tree, i) => {
       const vi = treeVariant[i]
@@ -398,21 +399,31 @@ export const Trees: React.FC<TreesProps> = ({
 
       if (far[i]) {
         const im = impostorMeshes[vi]!
-        im.setMatrixAt(impostorCounts[vi]++, mat)
+        im.setMatrixAt(counts[vi]++, mat)
       } else {
-        const gi = groupIndices[vi]++
-        trunkRefs.current[vi]?.setMatrixAt(gi, mat)
-        foliageRefs.current[vi]?.setMatrixAt(gi, mat)
+        const trunkMesh = trunkRefs.current[vi]!
+        const foliageMesh = foliageRefs.current[vi]!
+        trunkMesh.setMatrixAt(counts[vi], mat)
+        foliageMesh.setMatrixAt(counts[vi], mat)
+        counts[vi]++
       }
     })
 
     impostorMeshes.forEach((im, vi) => {
       if (!im) return
-      im.count = impostorCounts[vi]
+      im.count = counts[vi]
       im.instanceMatrix.needsUpdate = true
     })
-    foliageRefs.current.forEach((m) => m && (m.instanceMatrix.needsUpdate = true))
-    trunkRefs.current.forEach((m) => m && (m.instanceMatrix.needsUpdate = true))
+    foliageRefs.current.forEach((mesh, vi) => {
+      if (!mesh) return
+      mesh.count = counts[vi]
+      mesh.instanceMatrix.needsUpdate = true
+    })
+    trunkRefs.current.forEach((mesh, vi) => {
+      if (!mesh) return
+      mesh.count = counts[vi]
+      mesh.instanceMatrix.needsUpdate = true
+    })
   }
 
   return (
