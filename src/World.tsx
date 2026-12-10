@@ -6,7 +6,6 @@ import {
 import { RigidBody } from "@react-three/rapier";
 import { useThree } from "@react-three/fiber";
 import { useLayoutEffect } from "react";
-import { Fog } from "three";
 import { BackgroundAudio } from "./components/BackgroundAudio";
 import { Bonfire } from "./components/Bonfire";
 import { DistantMountains } from "./components/DistantMountains";
@@ -60,7 +59,8 @@ export const World: React.FC<WorldProps> = ({
   const { scene } = useThree();
   const { baseUrl } = useXRift();
   useLayoutEffect(() => {
-    scene.fog = new Fog("#636B81", 20, 80);
+    // ※fog を一度オフにして見た目を確認する（戻す場合はコメントを外す）
+    // scene.fog = new Fog("#636B81", 20, 80);
     return () => {
       scene.fog = null;
     };
