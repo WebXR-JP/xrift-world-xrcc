@@ -381,13 +381,16 @@ export const Trees: React.FC<TreesProps> = ({
     lodReady.current = true
 
     // 実ジオメトリ側は「近い木だけをバッファ先頭に詰めて count を減らす」方式。
-    // スケール0の潰しではなく、遠い木の頂点シェーダ自体を走らせない
+    // スケール0の潰しではなく、遠い木の頂点シェーダ自体を走らせない。
+    // impostor と実ジオメトリでカウンターを分ける（共有すると未書き込みの
+    // スロットが描画対象に入り、ゼロ行列のゴミが出る）
     const mat = new Matrix4()
     const pos = new Vector3()
     const quat = new Quaternion()
     const scl = new Vector3()
     const yAxis = new Vector3(0, 1, 0)
-    const counts = new Array<number>(VARIANT_COUNT).fill(0)
+    const impostorCounts = new Array<number>(VARIANT_COUNT).fill(0)
+    const realCounts = new Array<number>(VARIANT_COUNT).fill(0)
 
     treePositions.forEach((tree, i) => {
       const vi = treeVariant[i]
@@ -399,29 +402,29 @@ export const Trees: React.FC<TreesProps> = ({
 
       if (far[i]) {
         const im = impostorMeshes[vi]!
-        im.setMatrixAt(counts[vi]++, mat)
+        im.setMatrixAt(impostorCounts[vi]++, mat)
       } else {
         const trunkMesh = trunkRefs.current[vi]!
         const foliageMesh = foliageRefs.current[vi]!
-        trunkMesh.setMatrixAt(counts[vi], mat)
-        foliageMesh.setMatrixAt(counts[vi], mat)
-        counts[vi]++
+        trunkMesh.setMatrixAt(realCounts[vi], mat)
+        foliageMesh.setMatrixAt(realCounts[vi], mat)
+        realCounts[vi]++
       }
     })
 
     impostorMeshes.forEach((im, vi) => {
       if (!im) return
-      im.count = counts[vi]
+      im.count = impostorCounts[vi]
       im.instanceMatrix.needsUpdate = true
     })
     foliageRefs.current.forEach((mesh, vi) => {
       if (!mesh) return
-      mesh.count = counts[vi]
+      mesh.count = realCounts[vi]
       mesh.instanceMatrix.needsUpdate = true
     })
     trunkRefs.current.forEach((mesh, vi) => {
       if (!mesh) return
-      mesh.count = counts[vi]
+      mesh.count = realCounts[vi]
       mesh.instanceMatrix.needsUpdate = true
     })
   }
@@ -453,6 +456,9 @@ export const Trees: React.FC<TreesProps> = ({
           key={`impostor-${vi}`}
           ref={(el) => {
             impostorRefs.current[vi] = el
+            // マウント直後（LOD初回実行前）に未書き込みスロット＝
+            // ゼロ行列のゴミを描かないよう count を 0 で始める
+            if (el) el.count = 0
           }}
           args={[impostorPlaneGeo, imp.material, variantGroups[vi]?.length || 0]}
           frustumCulled={false}
