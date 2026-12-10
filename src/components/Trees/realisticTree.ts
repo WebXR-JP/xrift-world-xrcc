@@ -120,7 +120,7 @@ function buildTube(spec: TubeSpec): BufferGeometry {
 
 // ========== 葉テクスチャ（Canvas 手続き生成） ==========
 
-const LEAF_PALETTE = ['#2f5d1f', '#3d6f26', '#4c7f2e', '#5f9238', '#74a648', '#285018']
+const LEAF_PALETTE = ['#214116', '#2b4e1b', '#355920', '#436627', '#517432', '#1c3811']
 
 export function createLeafTexture(seed = 7): CanvasTexture {
   const size = 256
@@ -178,7 +178,7 @@ export function createRealisticTree(variantSeed: number): TreeGeometrySet {
   const branchClusters: { center: Vector3; radius: number }[] = []
 
   // --- 幹 ---
-  const trunkHeight = 2.3 + rng() * 0.4
+  const trunkHeight = 2.5 + rng() * 0.45
   const trunkRadius = 0.13 + rng() * 0.05
   const bendX = (rng() - 0.5) * 0.5
   const bendZ = (rng() - 0.5) * 0.5
@@ -323,8 +323,8 @@ export function createRealisticTree(variantSeed: number): TreeGeometrySet {
         for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i))
       }
 
-      // 葉の色合い（緑 dominant のバリエーション）+ クラスタ中心ほど暗い簡易AO
-      const brightness = 0.72 + rng() * 0.4
+      // 葉の色合い（暗めの緑 dominant バリエーション）+ クラスタ中心ほど暗い簡易AO
+      const brightness = 0.55 + rng() * 0.32
       const d = pos.distanceTo(cluster.center) / cluster.radius
       const ao = 0.55 + 0.45 * Math.min(1, Math.max(0, d))
       const r = brightness * (0.9 + rng() * 0.2) * ao

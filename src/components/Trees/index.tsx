@@ -72,7 +72,7 @@ const generateTreePositions = (
     positions.push({
       x,
       z,
-      scale: 0.7 + seededRandom(i * 3) * 0.6,
+      scale: 1.0 + seededRandom(i * 3) * 0.6,
       rotation: seededRandom(i * 4) * Math.PI * 2,
     })
   }
@@ -363,7 +363,7 @@ export const Trees: React.FC<TreesProps> = ({
 
     treePositions.forEach((tree, i) => {
       const dx = camPos.x - tree.x
-      const dy = camPos.y - 2.5 * tree.scale
+      const dy = camPos.y - 2.9 * tree.scale
       const dz = camPos.z - tree.z
       const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
 
