@@ -319,6 +319,8 @@ export const Trees: React.FC<TreesProps> = ({
           spritesPerSide: 8,
           textureSize: 1024,
           useNormal: false,
+          // ミップマップでアルファが平均化されても葉が消えないよう緩めに
+          alphaClamp: 0.25,
         }),
       )
       targets.push(group)

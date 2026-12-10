@@ -130,21 +130,26 @@ export function createLeafTexture(seed = 7): CanvasTexture {
 
   const rng = makeRng(seed)
 
-  // 中心寄りに葉を重ね、外周は疎にしてカットアウト感を出す
-  const leafCount = 30
+  // 中心寄りに葉を重ねて被覆率を高く保つ。
+  // 被覆率が低いとミップマップでアルファが平均化されて枯れ木化するため、
+  // 葉は大まめに多めに描く
+  const leafCount = 62
   for (let i = 0; i < leafCount; i++) {
     const a = rng() * Math.PI * 2
-    const r = Math.sqrt(rng()) * size * 0.44
+    // 外周は疎にしつつ中央部は必ず密に（2層目は中心寄り）
+    const r = i < 42
+      ? Math.sqrt(rng()) * size * 0.46
+      : Math.sqrt(rng()) * size * 0.3
     const cx = size / 2 + Math.cos(a) * r
     const cy = size / 2 + Math.sin(a) * r
-    const leafW = size * (0.11 + rng() * 0.1)
-    const leafH = size * (0.05 + rng() * 0.045)
+    const leafW = size * (0.14 + rng() * 0.13)
+    const leafH = size * (0.06 + rng() * 0.05)
 
     ctx.save()
     ctx.translate(cx, cy)
     ctx.rotate(rng() * Math.PI)
     ctx.fillStyle = LEAF_PALETTE[Math.floor(rng() * LEAF_PALETTE.length)]
-    ctx.globalAlpha = 0.85 + rng() * 0.15
+    ctx.globalAlpha = i < 40 ? 1.0 : 0.9 + rng() * 0.1
     ctx.beginPath()
     ctx.ellipse(0, 0, leafW / 2, leafH / 2, 0, 0, Math.PI * 2)
     ctx.fill()
