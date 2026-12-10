@@ -18,7 +18,7 @@ export const DistantMountains: React.FC = () => {
       {
         uNearColor: { value: new Color('#2f3747') },  // 手前の山（少し明るい）
         uMidColor: { value: new Color('#232b3d') },   // 中間の山（暗い）
-        uFarColor: { value: new Color('#2b3347') },   // 最奥の山（霞んでやや明るい）
+        uFarColor: { value: new Color('#39435f') },   // 最奥の山（霞んで明るい）
       },
     ])
     return new ShaderMaterial({
