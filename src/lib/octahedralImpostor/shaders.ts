@@ -74,7 +74,9 @@ varying vec2 vHighPrecisionZW;
 varying vec2 vBakeUv;
 
 void main() {
-	#include <uv_vertex>
+	// map は vBakeUv で直接サンプリングするため uv_vertex は使わない
+	// （uv_vertex は USE_MAP 時に MAP_UV / mapTransform を要求してしまい、
+	// 組み込みパイプラインなしの ShaderMaterial ではコンパイルエラーになる）
 	#include <color_vertex>
 	#include <batching_vertex>
 	#include <beginnormal_vertex>
