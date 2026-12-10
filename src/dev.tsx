@@ -5,7 +5,8 @@
  * 本番ビルド（npm run build）では使用されません。
  */
 
-import { XRiftProvider, DevEnvironment } from '@xrift/world-components'
+import { XRiftProvider } from '@xrift/world-components'
+import { DevEnvironment } from '@xrift/world-components/dev'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { World } from './World'
