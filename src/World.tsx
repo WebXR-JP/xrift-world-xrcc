@@ -60,9 +60,10 @@ export const World: React.FC<WorldProps> = ({
   const { scene } = useThree();
   const { baseUrl } = useXRift();
   useLayoutEffect(() => {
-    // fog は手前の山の色（#232b3d）に合わせる: 地面の奥が山のシルエットに
-    // 溶け込むように見せる。夜の空気感も出る
-    scene.fog = new Fog("#232b3d", 20, 80);
+    // fog は最奥の山の色（#39435a = 地平線の空気の色）に合わせる。
+    // ※手前の山の色（#232b3d）に合わせると、遠くの木が背景の山と
+    //   完全に同化して「消えて」見えるため
+    scene.fog = new Fog("#39435a", 20, 80);
     return () => {
       scene.fog = null;
     };
