@@ -114,7 +114,7 @@ export const World: React.FC<WorldProps> = ({
         <ScreenShareDisplay
           id="screen-share-board"
           width={4.5}
-          placeholderImageUrl={`${baseUrl}thumbnail.png`}
+          placeholderImageUrl={`${baseUrl}thumbnail-placeholder.jpg`}
         />
       </WoodenSignboard>
 
