@@ -49,8 +49,9 @@ const vertexShader = /* glsl */ `
 `
 
 const fragmentShader = /* glsl */ `
-  uniform vec3 uFarColor;
   uniform vec3 uNearColor;
+  uniform vec3 uMidColor;
+  uniform vec3 uFarColor;
 
   varying vec3 vWorldPosition;
 
@@ -70,20 +71,22 @@ const fragmentShader = /* glsl */ `
     float az = atan(dir.x, dir.z);
     float elev = dir.y; // 仰角の sin
 
-    // 稜線の仰角スロープ（tan 近似）。
-    // 遠い山: 落ち着いた高さ（約4.6°〜11.3°）/ 近い丘: 低く（約2.3°〜6.3°）
-    float farSlope = mix(0.08, 0.20, ridgeProfile(az, 111.0));
+    // 3層の稜線の仰角スロープ（tan 近似）。
+    // 手前: 約2.3°〜6.3° / 中間: 約4.6°〜11.3° / 最奥: 約10.8°〜17.2°
+    // （最奥は中間の稜線の最大より高めにして、必ず見えるように）
     float nearSlope = mix(0.04, 0.11, ridgeProfile(az, 777.0));
+    float midSlope = mix(0.08, 0.20, ridgeProfile(az, 111.0));
+    float farSlope = mix(0.19, 0.30, ridgeProfile(az, 42.0));
 
     if (elev > farSlope) {
-      // 稜線より上は空 → 破棄して Skybox（星空）を見せる
+      // 最奥の稜線より上は空 → 破棄して Skybox（星空）を見せる
       discard;
     }
 
-    // 手前の山（少し明るい）をベースに、奥の山（暗い）を稜線より上に重ねる。
-    // どちらも単色。縁はほぼ直線（幅0.0015 ≒ 画面数px分の軽いアンチエイリアス）
-    vec3 col = uFarColor;
-    col = mix(uNearColor, col, smoothstep(nearSlope - 0.0015, nearSlope + 0.0015, elev));
+    // 手前の山をベースに、奥の山を順に重ねる（いずれも単色）
+    vec3 col = uNearColor;
+    col = mix(col, uMidColor, smoothstep(midSlope - 0.0015, midSlope + 0.0015, elev));
+    col = mix(col, uFarColor, smoothstep(farSlope - 0.0015, farSlope + 0.0015, elev));
 
     gl_FragColor = vec4(col, 1.0);
 
