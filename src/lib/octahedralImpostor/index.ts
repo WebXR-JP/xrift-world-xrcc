@@ -304,6 +304,9 @@ export function createOctahedralImpostorMaterial(
   const material = new parameters.baseType() as OctahedralImpostorMaterial
   material.isOctahedralImpostorMaterial = true
   material.transparent = false
+  // ベイクは生の表示色で行われるため、トーンマッピングを受けない
+  // （R3F のデフォルトの ACES トーンマッピングが効くと実物より暗くなる）
+  material.toneMapped = false
   material.map = albedo
   if (useNormal) {
     material.normalMap = normalDepth
