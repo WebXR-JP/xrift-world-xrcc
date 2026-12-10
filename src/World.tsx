@@ -80,8 +80,8 @@ export const World: React.FC<WorldProps> = ({
       {/* BGM - 虫の鳴き声 */}
       <BackgroundAudio src="insects_sing_in_fall.mp3" volume={0.01} loop />
 
-      {/* プレイヤーのスポーン地点（小道の先）※山の確認のため一時的に外向き */}
-      <SpawnPoint position={[worldSize * 1.2, 0, worldSize * 1.2]} yaw={225} />
+      {/* プレイヤーのスポーン地点（小道の先） */}
+      <SpawnPoint position={[worldSize * 1.2, 0, worldSize * 1.2]} yaw={45} />
 
       {/* 地面（茶色・全面） */}
       <RigidBody type="fixed" colliders="trimesh" restitution={0} friction={0}>
