@@ -1,5 +1,5 @@
-import { useMemo, useRef, useLayoutEffect } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef, useState, useLayoutEffect, useEffect } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
 import {
   BufferGeometry,
   CylinderGeometry,
@@ -7,15 +7,19 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshBasicMaterial,
+  PlaneGeometry,
   Quaternion,
   ShaderMaterial,
   UniformsLib,
   UniformsUtils,
   Vector3,
+  Group,
 } from 'three'
 import { MarchingCubes } from 'three/examples/jsm/objects/MarchingCubes.js'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { bakeOctahedralImpostor, type BakedOctahedralImpostor } from '../../lib/octahedralImpostor'
 
 export interface TreesProps {
   count?: number
@@ -23,6 +27,8 @@ export interface TreesProps {
   outerRadius: number
   excludeAngleStart?: number
   excludeAngleEnd?: number
+  /** この距離より遠い木をオクタヘドラルインポスターに切り替える（メートル） */
+  impostorDistance?: number
 }
 
 interface TreePosition {
@@ -192,6 +198,53 @@ const createFoliageGeometry = (variantSeed: number): BufferGeometry => {
 
 // ========== III. アニメ調セルシェーディング ==========
 
+// セルランプの再現用（foliageFS / trunkFS と同じ値）
+const CEL_LIGHT_DIR = new Vector3(0.5, 0.6, 0.4).normalize()
+
+/**
+ * セルシェーディング結果を頂点カラーとして焼き込む。
+ * インポスターのベイク（unlit + vertexColors）で実物と同じ色に見せるためのもの。
+ * 実描画用のカスタムシェーダは color 属性を参照しないため影響はない
+ */
+const applyCelVertexColors = (geo: BufferGeometry, kind: 'foliage' | 'trunk'): void => {
+  const pos = geo.attributes.position
+  const norm = geo.attributes.normal
+  const colors = new Float32Array(pos.count * 3)
+
+  for (let i = 0; i < pos.count; i++) {
+    const nx = norm.getX(i)
+    const ny = norm.getY(i)
+    const nz = norm.getZ(i)
+    const len = Math.hypot(nx, ny, nz) || 1
+    const NdotL =
+      ((nx / len) * CEL_LIGHT_DIR.x +
+        (ny / len) * CEL_LIGHT_DIR.y +
+        (nz / len) * CEL_LIGHT_DIR.z) *
+        0.5 +
+      0.5
+
+    let r: number, g: number, b: number
+    if (kind === 'foliage') {
+      if (NdotL < 0.3) { r = 0.01; g = 0.03; b = 0.01 }
+      else if (NdotL < 0.5) { r = 0.02; g = 0.08; b = 0.02 }
+      else if (NdotL < 0.7) { r = 0.05; g = 0.14; b = 0.03 }
+      else { r = 0.09; g = 0.2; b = 0.05 }
+    } else {
+      if (NdotL > 0.5) { r = 0.14; g = 0.09; b = 0.05 }
+      else { r = 0.06; g = 0.03; b = 0.02 }
+    }
+
+    // colorShift = 0.5（中央値）の hue オフセット
+    r += 0.0025
+    g += 0.0075
+    colors[i * 3] = r
+    colors[i * 3 + 1] = g
+    colors[i * 3 + 2] = b
+  }
+
+  geo.setAttribute('color', new Float32BufferAttribute(colors, 3))
+}
+
 const foliageVS = `
   #include <common>
   #include <fog_pars_vertex>
@@ -314,8 +367,11 @@ export const Trees: React.FC<TreesProps> = ({
   outerRadius,
   excludeAngleStart = Math.PI / 8,
   excludeAngleEnd = (Math.PI * 3) / 8,
+  impostorDistance = 40,
 }) => {
+  const { gl } = useThree()
   const foliageRefs = useRef<(InstancedMesh | null)[]>([])
+  const impostorRefs = useRef<(InstancedMesh | null)[]>([])
   const trunkRef = useRef<InstancedMesh>(null)
 
   const treePositions = useMemo(
@@ -333,13 +389,19 @@ export const Trees: React.FC<TreesProps> = ({
   // 4バリアントの樹冠ジオメトリ（異なるシードで異なる有機的形状）
   const foliageGeos = useMemo(
     () =>
-      Array.from({ length: VARIANT_COUNT }, (_, i) =>
-        createFoliageGeometry(SEED + i * 1000),
-      ),
+      Array.from({ length: VARIANT_COUNT }, (_, i) => {
+        const geo = createFoliageGeometry(SEED + i * 1000)
+        applyCelVertexColors(geo, 'foliage')
+        return geo
+      }),
     [],
   )
 
-  const trunkGeo = useMemo(() => new CylinderGeometry(0.15, 0.3, 2.4, 8), [])
+  const trunkGeo = useMemo(() => {
+    const geo = new CylinderGeometry(0.15, 0.3, 2.4, 8)
+    applyCelVertexColors(geo, 'trunk')
+    return geo
+  }, [])
 
   const foliageMat = useMemo(
     () =>
@@ -367,17 +429,24 @@ export const Trees: React.FC<TreesProps> = ({
   )
 
   // 木をバリアントごとにグループ分け（Object Info Random でランダム割り当て）
+  const treeVariant = useMemo(
+    () =>
+      treePositions.map((_, i) =>
+        Math.floor(seededRandom(i * 5 + 200) * VARIANT_COUNT),
+      ),
+    [treePositions],
+  )
+
   const variantGroups = useMemo(() => {
     const groups: TreePosition[][] = Array.from(
       { length: VARIANT_COUNT },
       () => [],
     )
     treePositions.forEach((tree, i) => {
-      const v = Math.floor(seededRandom(i * 5 + 200) * VARIANT_COUNT)
-      groups[v].push(tree)
+      groups[treeVariant[i]].push(tree)
     })
     return groups
-  }, [treePositions])
+  }, [treePositions, treeVariant])
 
   // インスタンス行列セットアップ
   useLayoutEffect(() => {
@@ -427,17 +496,165 @@ export const Trees: React.FC<TreesProps> = ({
       tMesh.setMatrixAt(i, mat)
     })
     tMesh.instanceMatrix.needsUpdate = true
+
+    // 木の配置が変わったらLOD状態をリセット（次のフレームで再評価する）
+    farFlags.current = new Uint8Array(treePositions.length)
+    lodReady.current = false
   }, [treePositions, variantGroups])
 
-  useFrame((_, delta) => {
+  // ========== オクタヘドラルインポスターのベイク ==========
+  //
+  // 幹＋樹冠をまとめた「木1本」を八面体アトラスに焼き、
+  // 遠距離の木をポリゴン2枚のカメラFacing板で描く。
+  // ベイクは unlit（頂点カラーに焼き込んだセル色）なので実物と色が一致する
+
+  const [impostors, setImpostors] = useState<BakedOctahedralImpostor[]>([])
+  const farFlags = useRef<Uint8Array>(new Uint8Array(0))
+  const lodReady = useRef(false)
+  const impostorPlaneGeo = useMemo(() => new PlaneGeometry(1, 1), [])
+
+  useEffect(() => {
+    if (!gl) return
+
+    const bakeMaterial = new MeshBasicMaterial({ vertexColors: true })
+    const baked: BakedOctahedralImpostor[] = []
+    const targets: Group[] = []
+
+    foliageGeos.forEach((geo) => {
+      // aColorShift（InstancedBufferAttribute）が付いた共有ジオメトリを
+      // 非インスタンス描画に使うと属性数が合わないため、ベイク用にクローンして外す
+      const bakeGeo = geo.clone()
+      bakeGeo.deleteAttribute('aColorShift')
+
+      const group = new Group()
+      const trunkMesh = new Mesh(trunkGeo, bakeMaterial)
+      trunkMesh.position.y = 1.2
+      const foliageMesh = new Mesh(bakeGeo, bakeMaterial)
+      foliageMesh.position.y = 3.0
+      foliageMesh.scale.set(5.0, 4.5, 5.0)
+      group.add(trunkMesh, foliageMesh)
+      group.updateMatrixWorld(true)
+
+      const bakedImpostor = bakeOctahedralImpostor(gl, group, {
+        spritesPerSide: 8,
+        textureSize: 1024,
+        useNormal: false,
+      })
+      baked.push(bakedImpostor)
+      targets.push(group)
+    })
+    bakeMaterial.dispose()
+    targets.forEach((g) =>
+      g.traverse((obj) => {
+        if ((obj as Mesh).isMesh) (obj as Mesh).geometry.dispose()
+      }),
+    )
+
+    setImpostors(baked)
+
+    return () => {
+      baked.forEach((b) => b.dispose())
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl, foliageGeos, trunkGeo])
+
+  // ベイクが変わったらLODを再評価
+  useEffect(() => {
+    lodReady.current = false
+  }, [impostors])
+
+  useFrame(({ camera }, delta) => {
     foliageMat.uniforms.uTime.value += delta
+    updateImpostorLOD(camera.position)
   })
+
+  // ========== 距離LOD ==========
+  //
+  // 近い木は実ジオメトリ、遠い木はインポスター。
+  // 実ジオメトリ側はインスタンスをスケール0に潰して非表示化する。
+  // 行列の再構築は状態が変化したときだけ行う
+
+  const updateImpostorLOD = (camPos: Vector3): void => {
+    const impostorMeshes = impostorRefs.current
+    if (impostors.length < VARIANT_COUNT) return
+    if (impostorMeshes.some((m) => !m)) return
+
+    let changed = !lodReady.current
+    const far = farFlags.current
+
+    treePositions.forEach((tree, i) => {
+      const dx = camPos.x - tree.x
+      const dy = camPos.y - 2.5 * tree.scale
+      const dz = camPos.z - tree.z
+      const distance = Math.sqrt(dx * dx + dy * dy + dz * dz)
+
+      // ヒステリシス付きで切り替え（境界付近でのチラつき防止）
+      const threshold = far[i] ? impostorDistance * 0.85 : impostorDistance
+      const isFar = distance > threshold ? 1 : 0
+      if (isFar !== far[i]) {
+        far[i] = isFar
+        changed = true
+      }
+    })
+
+    if (!changed) return
+    lodReady.current = true
+
+    const mat = new Matrix4()
+    const pos = new Vector3()
+    const quat = new Quaternion()
+    const scl = new Vector3()
+    const yAxis = new Vector3(0, 1, 0)
+    const impostorCounts = new Array<number>(VARIANT_COUNT).fill(0)
+    const groupIndices = new Array<number>(VARIANT_COUNT).fill(0)
+
+    treePositions.forEach((tree, i) => {
+      const vi = treeVariant[i]
+      const s = tree.scale
+      quat.setFromAxisAngle(yAxis, tree.rotation)
+
+      if (far[i]) {
+        const im = impostorMeshes[vi]!
+        pos.set(tree.x, 0, tree.z)
+        scl.set(s, s, s)
+        mat.compose(pos, quat, scl)
+        im.setMatrixAt(impostorCounts[vi]++, mat)
+      } else {
+        // 実ジオメトリを元の姿勢に戻す
+        const fMesh = foliageRefs.current[vi]
+        if (fMesh) {
+          pos.set(tree.x, 3.0 * s, tree.z)
+          scl.set(s * 5.0, s * 4.5, s * 5.0)
+          mat.compose(pos, quat, scl)
+          fMesh.setMatrixAt(groupIndices[vi]++, mat)
+        }
+
+        const tMesh = trunkRef.current
+        if (tMesh) {
+          pos.set(tree.x, 1.2 * s, tree.z)
+          scl.set(s, s, s)
+          mat.compose(pos, quat, scl)
+          tMesh.setMatrixAt(i, mat)
+        }
+      }
+    })
+
+    impostorMeshes.forEach((im, vi) => {
+      if (!im) return
+      im.count = impostorCounts[vi]
+      im.instanceMatrix.needsUpdate = true
+    })
+    foliageRefs.current.forEach((fMesh) => {
+      if (fMesh) fMesh.instanceMatrix.needsUpdate = true
+    })
+    if (trunkRef.current) trunkRef.current.instanceMatrix.needsUpdate = true
+  }
 
   return (
     <>
       {foliageGeos.map((geo, vi) => (
         <instancedMesh
-          key={vi}
+          key={`foliage-${vi}`}
           ref={(el) => {
             foliageRefs.current[vi] = el
           }}
@@ -450,6 +667,16 @@ export const Trees: React.FC<TreesProps> = ({
         args={[trunkGeo, trunkMat, treePositions.length]}
         frustumCulled={false}
       />
+      {impostors.map((imp, vi) => (
+        <instancedMesh
+          key={`impostor-${vi}`}
+          ref={(el) => {
+            impostorRefs.current[vi] = el
+          }}
+          args={[impostorPlaneGeo, imp.material, variantGroups[vi]?.length || 0]}
+          frustumCulled={false}
+        />
+      ))}
     </>
   )
 }
