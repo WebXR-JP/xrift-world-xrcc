@@ -16,8 +16,9 @@ export const DistantMountains: React.FC = () => {
   const material = useMemo(() => {
     const uniforms = UniformsUtils.merge([
       {
-        uFarColor: { value: new Color('#232b3d') },  // 奥の山（暗い）
-        uNearColor: { value: new Color('#2f3747') }, // 手前の山（少し明るい）
+        uNearColor: { value: new Color('#2f3747') },  // 手前の山（少し明るい）
+        uMidColor: { value: new Color('#232b3d') },   // 中間の山（暗い）
+        uFarColor: { value: new Color('#2b3347') },   // 最奥の山（霞んでやや明るい）
       },
     ])
     return new ShaderMaterial({
@@ -70,8 +71,8 @@ const fragmentShader = /* glsl */ `
     float elev = dir.y; // 仰角の sin
 
     // 稜線の仰角スロープ（tan 近似）。
-    // 遠い山: 落ち着いた高さ（約5.7°〜13.5°）/ 近い丘: 低く（約2.3°〜6.3°）
-    float farSlope = mix(0.10, 0.24, ridgeProfile(az, 111.0));
+    // 遠い山: 落ち着いた高さ（約4.6°〜11.3°）/ 近い丘: 低く（約2.3°〜6.3°）
+    float farSlope = mix(0.08, 0.20, ridgeProfile(az, 111.0));
     float nearSlope = mix(0.04, 0.11, ridgeProfile(az, 777.0));
 
     if (elev > farSlope) {
