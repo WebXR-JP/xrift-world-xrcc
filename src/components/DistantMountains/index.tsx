@@ -65,12 +65,11 @@ const fragmentShader = /* glsl */ `
   /** 方位角ごとの山頂プロファイル（0..1）。sin の重ね合わせで 2π 連続 */
   float ridgeProfile(float az, float seed) {
     float n =
-      sin(az * 5.0 + seed) * 0.45 +
-      sin(az * 11.0 - seed * 1.3) * 0.25 +
-      sin(az * 23.0 + seed * 2.1) * 0.15 +
-      sin(az * 47.0 - seed * 0.7) * 0.08 +
-      sin(az * 89.0 + seed * 0.4) * 0.05;
-    return pow((n + 1.0) / 2.0, 2.2);
+      sin(az * 3.0 + seed) * 0.5 +
+      sin(az * 7.0 + seed * 1.7) * 0.28 +
+      sin(az * 13.0 + seed * 2.1) * 0.15 +
+      sin(az * 23.0 - seed * 0.7) * 0.07;
+    return pow((n + 1.0) / 2.0, 1.8);
   }
 
   void main() {
