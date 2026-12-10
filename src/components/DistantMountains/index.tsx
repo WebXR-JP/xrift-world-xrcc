@@ -71,9 +71,10 @@ function buildRidge(spec: RidgeSpec): BufferGeometry {
   const indices: number[] = []
 
   // 帯の断面プロファイル。省略時は遠い層用の緩傾斜
+  // （fog 色の帯は極端に薄く、すぐに山の色へ落として明部を抑える）
   const rowDefs = spec.rows ?? [
     { rT: 0.0, yT: 0, cT: 0 },
-    { rT: 0.35, yT: 0.22, cT: 0.85 },
+    { rT: 0.35, yT: 0.1, cT: 0.95 },
     { rT: 0.75, yT: 0.6, cT: 1 },
     { rT: 1.0, yT: 1, cT: 1 },
   ]
@@ -151,7 +152,7 @@ export const DistantMountains: React.FC<DistantMountainsProps> = ({
         seed: 111,
         fogColor,
         peakColorDark: '#282f40',
-        peakColorLight: '#373f51',
+        peakColorLight: '#2f3747',
       }),
       // 近い層: 暗く、低い丘。最初の25%で急上昇して平らに延長する急傾斜プロファイル
       build({
@@ -162,7 +163,7 @@ export const DistantMountains: React.FC<DistantMountainsProps> = ({
         seed: 777,
         fogColor,
         peakColorDark: '#191f2e',
-        peakColorLight: '#282f40',
+        peakColorLight: '#202635',
         rows: [
           { rT: 0.0, yT: 0, cT: 0 },
           { rT: 0.25, yT: 0.9, cT: 1 },
