@@ -72,8 +72,8 @@ const fragmentShader = /* glsl */ `
     float elev = dir.y; // 仰角の sin
 
     // 3層の稜線の仰角スロープ（tan 近似）。
-    // 手前: 約0.9°〜3.1°（低く抑える）/ 中間: 約1.7°〜9.1°（起伏大）/ 最奥: 約7.4°〜12.4°
-    float nearSlope = mix(0.015, 0.055, ridgeProfile(az, 777.0));
+    // 手前: 約0.6°〜2.0°（とても低い）/ 中間: 約1.7°〜9.1°（起伏大）/ 最奥: 約7.4°〜12.4°
+    float nearSlope = mix(0.01, 0.035, ridgeProfile(az, 777.0));
     float midSlope = mix(0.03, 0.16, ridgeProfile(az, 111.0));
     float farSlope = mix(0.13, 0.22, ridgeProfile(az, 42.0));
 
