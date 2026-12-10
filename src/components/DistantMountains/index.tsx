@@ -1,0 +1,163 @@
+import { useMemo } from 'react'
+import {
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Float32BufferAttribute,
+  MeshBasicMaterial,
+} from 'three'
+
+export interface DistantMountainsProps {
+  /** ワールドの fog 色（山の根元をこの色に溶け込ませる） */
+  fogColor?: string
+}
+
+interface RidgeSpec {
+  /** 山の裾の半径（地面の縁より少し内側） */
+  radiusIn: number
+  /** 山頂側の半径 */
+  radiusOut: number
+  /** 山頂の高さの基準（メートル） */
+  baseHeight: number
+  seed: number
+  /** 根元の色（fog 色に合わせる） */
+  fogColor: string
+  /** 山頂部の色（暗い側 / 明るい側。高さに応じて混ぜる） */
+  peakColorDark: string
+  peakColorLight: string
+}
+
+const makeRng = (seed: number) => {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const SEGMENTS = 180
+/** 裾を地面より下まで伸ばして地平線の隙間を塞ぐ */
+const BASE_DROP = -6
+
+/**
+ * 山脈の環状メッシュを作る。
+ * 山頂の高さは sin の重ね合わせ（周期関数なので 2π で継ぎ目なし）。
+ * 頂点カラーで「根元=fog色 → 山頂=岩肌色」のグラデーションを焼き、
+ * fog なしで描くことで「霞んだ遠景」として読ませる
+ */
+function buildRidge(spec: RidgeSpec): BufferGeometry {
+  const { radiusIn, radiusOut, baseHeight, seed } = spec
+  const rng = makeRng(seed)
+
+  const p1 = rng() * Math.PI * 2
+  const p2 = rng() * Math.PI * 2
+  const p3 = rng() * Math.PI * 2
+  const p4 = rng() * Math.PI * 2
+
+  const peakDark = new Color(spec.peakColorDark)
+  const peakLight = new Color(spec.peakColorLight)
+  const peak = new Color()
+  const fogColor = new Color(spec.fogColor)
+
+  const positions: number[] = []
+  const colors: number[] = []
+  const indices: number[] = []
+
+  for (let i = 0; i <= SEGMENTS; i++) {
+    const a = (i / SEGMENTS) * Math.PI * 2
+
+    // 周期リッジノイズ（尖らせるために冪乗）
+    let n =
+      Math.sin(a * 3 + p1) * 0.5 +
+      Math.sin(a * 7 + p2) * 0.28 +
+      Math.sin(a * 13 + p3) * 0.15 +
+      Math.sin(a * 23 + p4) * 0.07
+    const v = Math.pow((n + 1) / 2, 1.8)
+
+    const h = baseHeight * (0.35 + 0.65 * v)
+    const cosA = Math.cos(a)
+    const sinA = Math.sin(a)
+
+    peak.lerpColors(peakDark, peakLight, v)
+
+    // 3行構成: 裾（fog色）→ 裾のすぐ上（もう山の色）→ 山頂
+    // 根元のごく一部だけ fog 色にして、素早くシルエット色へ落とす
+    positions.push(cosA * radiusIn, BASE_DROP, sinA * radiusIn)
+    colors.push(fogColor.r, fogColor.g, fogColor.b)
+
+    positions.push(cosA * radiusOut, h * 0.18, sinA * radiusOut)
+    colors.push(peak.r, peak.g, peak.b)
+
+    positions.push(cosA * radiusOut, h, sinA * radiusOut)
+    colors.push(peak.r, peak.g, peak.b)
+  }
+
+  for (let i = 0; i < SEGMENTS; i++) {
+    const a0 = i * 3
+    const b0 = (i + 1) * 3
+    // 下段: 裾 → 中間行
+    indices.push(a0, b0, b0 + 1, a0, b0 + 1, a0 + 1)
+    // 上段: 中間行 → 山頂
+    indices.push(a0 + 1, b0 + 1, b0 + 2, a0 + 1, b0 + 2, a0 + 2)
+  }
+
+  const geo = new BufferGeometry()
+  geo.setAttribute('position', new Float32BufferAttribute(positions, 3))
+  geo.setAttribute('color', new Float32BufferAttribute(colors, 3))
+  geo.setIndex(indices)
+  return geo
+}
+
+/**
+ * 地平線の遠くに見える山脈。
+ * fog を無効にした unlit のシルエット帯で、根元の色を fog 色に合わせることで
+ * 「霧の向こうに山が見える」ように見せる Matte Painting 手法。
+ * 2層（遠い層は明るく高く、近い層は暗く低い）で遠近感を作る
+ */
+export const DistantMountains: React.FC<DistantMountainsProps> = ({
+  fogColor = '#636B81',
+}) => {
+  const layers = useMemo(() => {
+    const build = (spec: RidgeSpec) => {
+      const geo = buildRidge(spec)
+      const mat = new MeshBasicMaterial({
+        vertexColors: true,
+        fog: false,
+        side: DoubleSide,
+      })
+      return { geo, mat }
+    }
+    return [
+      // 遠い層: 明るく（大気の見え方）、高く
+      build({
+        radiusIn: 39,
+        radiusOut: 260,
+        baseHeight: 62,
+        seed: 111,
+        fogColor,
+        peakColorDark: '#39435c',
+        peakColorLight: '#4e5a74',
+      }),
+      // 近い層: 暗く、低く
+      build({
+        radiusIn: 39,
+        radiusOut: 170,
+        baseHeight: 30,
+        seed: 777,
+        fogColor,
+        peakColorDark: '#232c42',
+        peakColorLight: '#39435c',
+      }),
+    ]
+  }, [fogColor])
+
+  return (
+    <>
+      {layers.map(({ geo, mat }, i) => (
+        <mesh key={i} geometry={geo} material={mat} frustumCulled={false} />
+      ))}
+    </>
+  )
+}

@@ -9,6 +9,7 @@ import { useLayoutEffect } from "react";
 import { Fog } from "three";
 import { BackgroundAudio } from "./components/BackgroundAudio";
 import { Bonfire } from "./components/Bonfire";
+import { DistantMountains } from "./components/DistantMountains";
 import { EntranceSignboard } from "./components/EntranceSignboard";
 import { Grass } from "./components/Grass";
 import { Ground } from "./components/Ground";
@@ -69,6 +70,9 @@ export const World: React.FC<WorldProps> = ({
     <group position={position} scale={scale}>
       {/* Skybox - 360度パノラマ背景 */}
       <Skybox radius={500} />
+
+      {/* 遠景の山（fog なしのシルエット帯。根元を fog 色に合わせる） */}
+      <DistantMountains fogColor="#636B81" />
 
       {/* 環境光 */}
       <ambientLight intensity={0.4} color="#b6e4ff" />
