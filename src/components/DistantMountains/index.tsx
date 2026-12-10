@@ -60,10 +60,21 @@ function buildRidge(spec: RidgeSpec): BufferGeometry {
   const peakLight = new Color(spec.peakColorLight)
   const peak = new Color()
   const fogColor = new Color(spec.fogColor)
+  const rowColor = new Color()
 
   const positions: number[] = []
   const colors: number[] = []
   const indices: number[] = []
+
+  // 4行構成: 裾（fog色）→ すでに山の色が8割超える中間行 → 山頂。
+  // 裾の fog 色帯を薄くしてハードな境界線を作らない
+  const rowDefs: { rT: number; yT: number; cT: number }[] = [
+    { rT: 0.0, yT: 0, cT: 0 },
+    { rT: 0.35, yT: 0.22, cT: 0.85 },
+    { rT: 0.75, yT: 0.6, cT: 1 },
+    { rT: 1.0, yT: 1, cT: 1 },
+  ]
+  const rowCount = rowDefs.length
 
   for (let i = 0; i <= SEGMENTS; i++) {
     const a = (i / SEGMENTS) * Math.PI * 2
@@ -82,25 +93,21 @@ function buildRidge(spec: RidgeSpec): BufferGeometry {
 
     peak.lerpColors(peakDark, peakLight, v)
 
-    // 3行構成: 裾（fog色）→ 裾のすぐ上（もう山の色）→ 山頂
-    // 根元のごく一部だけ fog 色にして、素早くシルエット色へ落とす
-    positions.push(cosA * radiusIn, BASE_DROP, sinA * radiusIn)
-    colors.push(fogColor.r, fogColor.g, fogColor.b)
-
-    positions.push(cosA * radiusOut, h * 0.18, sinA * radiusOut)
-    colors.push(peak.r, peak.g, peak.b)
-
-    positions.push(cosA * radiusOut, h, sinA * radiusOut)
-    colors.push(peak.r, peak.g, peak.b)
+    rowDefs.forEach((row) => {
+      const r = radiusIn + (radiusOut - radiusIn) * row.rT
+      const y = row.yT === 0 ? BASE_DROP : h * row.yT
+      positions.push(cosA * r, y, sinA * r)
+      rowColor.lerpColors(fogColor, peak, row.cT)
+      colors.push(rowColor.r, rowColor.g, rowColor.b)
+    })
   }
 
   for (let i = 0; i < SEGMENTS; i++) {
-    const a0 = i * 3
-    const b0 = (i + 1) * 3
-    // 下段: 裾 → 中間行
-    indices.push(a0, b0, b0 + 1, a0, b0 + 1, a0 + 1)
-    // 上段: 中間行 → 山頂
-    indices.push(a0 + 1, b0 + 1, b0 + 2, a0 + 1, b0 + 2, a0 + 2)
+    for (let row = 0; row < rowCount - 1; row++) {
+      const a = i * rowCount + row
+      const b = (i + 1) * rowCount + row
+      indices.push(a, b, b + 1, a, b + 1, a + 1)
+    }
   }
 
   const geo = new BufferGeometry()
@@ -130,9 +137,10 @@ export const DistantMountains: React.FC<DistantMountainsProps> = ({
       return { geo, mat }
     }
     return [
-      // 遠い層: 明るく（大気の見え方）、高く
+      // 遠い層: 明るく（大気の見え方）、高く。
+      // 裾の開始半径を近い層より奥にして、裾の重なりでの z-fighting を避ける
       build({
-        radiusIn: 39,
+        radiusIn: 55,
         radiusOut: 260,
         baseHeight: 62,
         seed: 111,
