@@ -1,6 +1,7 @@
 import {
   SpawnPoint,
   ScreenShareDisplay,
+  useXRift,
 } from "@xrift/world-components";
 import { RigidBody } from "@react-three/rapier";
 import { useThree } from "@react-three/fiber";
@@ -56,6 +57,7 @@ export const World: React.FC<WorldProps> = ({
   const worldSize = WORLD_CONFIG.size * scale;
 
   const { scene } = useThree();
+  const { baseUrl } = useXRift();
   useLayoutEffect(() => {
     scene.fog = new Fog("#636B81", 20, 80);
     return () => {
