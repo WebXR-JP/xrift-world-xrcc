@@ -90,9 +90,9 @@ export const World: React.FC<WorldProps> = ({
         />
       </RigidBody>
 
-      {/* 木 */}
+      {/* 木（ impostor 化で本数コストがほぼゼロなので密度を上げている） */}
       <Trees
-        count={128}
+        count={256}
         innerRadius={worldSize * 1.1}
         outerRadius={worldSize * 1.9}
       />
