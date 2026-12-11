@@ -348,6 +348,15 @@ export const Trees: React.FC<TreesProps> = ({
     lodReady.current = false
   }, [impostors])
 
+  // マウント直後（LOD初回実行前）に未書き込みスロット（ゼロ行列）を描かないよう、
+  // ペイント前に impostor の count を 0 にする（インライン ref では不可:
+  // 再レンダーのたびに再実行され、リサイズ等で impostor が消える）
+  useLayoutEffect(() => {
+    impostorRefs.current.forEach((m) => {
+      if (m) m.count = 0
+    })
+  }, [impostors])
+
   useFrame(({ camera }, delta) => {
     foliageMat.uniforms.uTime.value += delta
     updateImpostorLOD(camera.position)
@@ -461,14 +470,8 @@ export const Trees: React.FC<TreesProps> = ({
           key={`impostor-${vi}`}
           ref={(el) => {
             impostorRefs.current[vi] = el
-            // マウント・再マウント時は LOD を再評価して count を復元する。
-            // ※ここで el.count を触ると、インライン ref が再レンダーのたびに
-            //   呼ばれて count が 0 に戻り、impostor が消えるバグになるため不可
-            if (el) lodReady.current = false
           }}
-          // マウント直後（LOD初回実行前）に未書き込みスロット（ゼロ行列）を
-          // 描かないよう、初期 count は 0 で始める
-          args={[impostorPlaneGeo, imp.material, 0]}
+          args={[impostorPlaneGeo, imp.material, variantGroups[vi]?.length || 0]}
           frustumCulled={false}
         />
       ))}
