@@ -97,11 +97,13 @@ export const World: React.FC<WorldProps> = ({
         />
       </RigidBody>
 
-      {/* 木（ impostor 化で本数コストがほぼゼロなので密度を上げている） */}
+      {/* 木（ impostor 化で本数コストがほぼゼロなので密度を上げている）
+          ※独自カリング（impostor LOD）を一時的にオフ: 全木を実ジオメトリで描く */}
       <Trees
         count={500}
         innerRadius={worldSize * 1.1}
         outerRadius={worldSize * 1.9}
+        impostorDistance={10000}
       />
 
       {/* 草 */}
