@@ -60,8 +60,8 @@ export const World: React.FC<WorldProps> = ({
   const { scene } = useThree();
   const { baseUrl } = useXRift();
   useLayoutEffect(() => {
-    // fog は一番内側の山の色（#2f3747）に合わせる
-    scene.fog = new Fog("#2f3747", 20, 80);
+    // fog は一番暗い色の山（#232b3d）に合わせる
+    scene.fog = new Fog("#232b3d", 20, 80);
     return () => {
       scene.fog = null;
     };
