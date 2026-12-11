@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useXRift, useUsers } from "@xrift/world-components";
+import { useXRift, useUsers, useWorldAudio } from "@xrift/world-components";
 import { Vector3 } from "three";
 
 export interface SpatialAudioProps {
@@ -28,10 +28,8 @@ export const SpatialAudio: React.FC<SpatialAudioProps> = ({
 }) => {
   const { baseUrl } = useXRift();
   const { getLocalMovement } = useUsers();
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
+  const { getContext, getDestination } = useWorldAudio();
   const gainNodeRef = useRef<GainNode | null>(null);
-  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const sourcePosition = useRef(new Vector3(...position));
 
   useEffect(() => {
@@ -42,70 +40,40 @@ export const SpatialAudio: React.FC<SpatialAudioProps> = ({
     const audio = new Audio(`${baseUrl}${src}`);
     audio.loop = loop;
     audio.crossOrigin = "anonymous";
-    audioRef.current = audio;
 
-    const setupAudioContext = () => {
-      if (audioContextRef.current) return;
+    // プラットフォーム共有の AudioContext に接続し「ワールドの音量」を効かせる
+    // 接続: source -> gain(距離減衰) -> world destination
+    const context = getContext();
+    const source = context.createMediaElementSource(audio);
+    const gainNode = context.createGain();
+    gainNode.gain.value = 0;
+    source.connect(gainNode);
+    gainNode.connect(getDestination());
+    gainNodeRef.current = gainNode;
 
-      const AudioContextClass =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      const audioContext = new AudioContextClass();
-      audioContextRef.current = audioContext;
-
-      const gainNode = audioContext.createGain();
-      gainNode.gain.value = 0;
-      gainNodeRef.current = gainNode;
-
-      const source = audioContext.createMediaElementSource(audio);
-      sourceRef.current = source;
-
-      source.connect(gainNode);
-      gainNode.connect(audioContext.destination);
+    const handleInteraction = () => {
+      audio.play().catch(() => {});
+      document.removeEventListener("click", handleInteraction);
+      document.removeEventListener("touchstart", handleInteraction);
     };
 
-    const playAudio = async () => {
-      try {
-        setupAudioContext();
-
-        if (audioContextRef.current?.state === "suspended") {
-          await audioContextRef.current.resume();
-        }
-
-        await audio.play();
-      } catch {
-        const handleInteraction = async () => {
-          setupAudioContext();
-
-          if (audioContextRef.current?.state === "suspended") {
-            await audioContextRef.current.resume();
-          }
-
-          audio.play();
-          document.removeEventListener("click", handleInteraction);
-          document.removeEventListener("touchstart", handleInteraction);
-        };
-        document.addEventListener("click", handleInteraction);
-        document.addEventListener("touchstart", handleInteraction);
-      }
-    };
-
-    playAudio();
+    // 自動再生がブロックされた場合はクリック/タッチ時に再生
+    audio.play().catch(() => {
+      document.addEventListener("click", handleInteraction);
+      document.addEventListener("touchstart", handleInteraction);
+    });
 
     return () => {
+      document.removeEventListener("click", handleInteraction);
+      document.removeEventListener("touchstart", handleInteraction);
       audio.pause();
       audio.src = "";
-      audioRef.current = null;
-
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
-        audioContextRef.current = null;
-      }
+      // 共有 AudioContext は close / suspend しない（他の音も止まるため）
+      source.disconnect();
+      gainNode.disconnect();
       gainNodeRef.current = null;
-      sourceRef.current = null;
     };
-  }, [baseUrl, src, loop]);
+  }, [baseUrl, src, loop, getContext, getDestination]);
 
   useFrame(() => {
     if (!gainNodeRef.current) return;
