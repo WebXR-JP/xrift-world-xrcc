@@ -177,7 +177,9 @@ export const Trees: React.FC<TreesProps> = ({
   excludeAngleEnd = (Math.PI * 3) / 8,
   impostorDistance = 40,
 }) => {
-  const { gl } = useThree()
+  // gl だけを購読（セレクタなしの useThree() だと size 等の変化で再レンダーされ、
+  // インライン ref が再実行されて impostor の count が 0 に戻るバグの原因になる）
+  const gl = useThree((s) => s.gl)
   const foliageRefs = useRef<(InstancedMesh | null)[]>([])
   const impostorRefs = useRef<(InstancedMesh | null)[]>([])
   const trunkRefs = useRef<(InstancedMesh | null)[]>([])
@@ -459,11 +461,14 @@ export const Trees: React.FC<TreesProps> = ({
           key={`impostor-${vi}`}
           ref={(el) => {
             impostorRefs.current[vi] = el
-            // マウント直後（LOD初回実行前）に未書き込みスロット＝
-            // ゼロ行列のゴミを描かないよう count を 0 で始める
-            if (el) el.count = 0
+            // マウント・再マウント時は LOD を再評価して count を復元する。
+            // ※ここで el.count を触ると、インライン ref が再レンダーのたびに
+            //   呼ばれて count が 0 に戻り、impostor が消えるバグになるため不可
+            if (el) lodReady.current = false
           }}
-          args={[impostorPlaneGeo, imp.material, variantGroups[vi]?.length || 0]}
+          // マウント直後（LOD初回実行前）に未書き込みスロット（ゼロ行列）を
+          // 描かないよう、初期 count は 0 で始める
+          args={[impostorPlaneGeo, imp.material, 0]}
           frustumCulled={false}
         />
       ))}
