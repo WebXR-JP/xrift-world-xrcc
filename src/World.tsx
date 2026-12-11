@@ -11,6 +11,7 @@ import { BackgroundAudio } from "./components/BackgroundAudio";
 import { Bonfire } from "./components/Bonfire";
 import { DistantMountains } from "./components/DistantMountains";
 import { EntranceSignboard } from "./components/EntranceSignboard";
+import { Fireflies } from "./components/Fireflies";
 import { Grass } from "./components/Grass";
 import { Ground } from "./components/Ground";
 import { Skybox } from "./components/Skybox";
@@ -74,6 +75,9 @@ export const World: React.FC<WorldProps> = ({
 
       {/* 遠景の山（方向ベースのシェーダー。奥の山=暗い単色 / 手前の山=少し明るい単色） */}
       <DistantMountains />
+
+      {/* 蛍（プレイヤーの周囲に少数だけ漂う） */}
+      <Fireflies count={32} />
 
       {/* 環境光 */}
       <ambientLight intensity={0.4} color="#b6e4ff" />
