@@ -59,8 +59,8 @@ const fragmentShader = `
     // 空のグラデーション（地平線から天頂へ）
     // direction.y: -1(下) → 0(地平線) → 1(上)
     float height = max(direction.y + 0.1, 0.0);  // 地平線より少し下を基準に
-    vec3 horizonColor = vec3(0.52, 0.56, 0.72);   // 地平線（最も明るい・青みを少し強め）
-    vec3 topColor = vec3(0.015, 0.03, 0.14);     // 天頂（最も暗い・青みを少し強め）
+    vec3 horizonColor = vec3(0.47, 0.54, 0.76);   // 地平線（最も明るい・青みを強め）
+    vec3 topColor = vec3(0.01, 0.025, 0.16);     // 天頂（最も暗い・青みを強め）
 
     // pow で地平線近くの明るい領域を広く保ちつつ天頂に向かって暗くする
     float gradient = pow(height, 0.5);
