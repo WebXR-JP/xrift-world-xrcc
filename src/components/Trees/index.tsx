@@ -324,9 +324,6 @@ export const Trees: React.FC<TreesProps> = ({
           useNormal: false,
           // ミップマップでアルファが平均化されても葉が消えないよう緩めに
           alphaClamp: 0.25,
-          // 遠くの impostor が fog 色（=山の色）に完全に溶けて消えないよう
-          // fog を最大70%までに抑える
-          fogCap: 0.7,
         }),
       )
       targets.push(group)

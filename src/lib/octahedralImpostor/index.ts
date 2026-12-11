@@ -40,7 +40,6 @@ import { hemiOctaGridToDir } from './octahedronUtils'
 import {
   atlasFragmentShader,
   atlasVertexShader,
-  impostorFogFragmentShader,
   impostorMapFragmentShader,
   impostorNormalFragmentBeginShader,
   impostorParamsFragmentShader,
@@ -282,12 +281,6 @@ export interface CreateOctahedralImpostorMaterialParams
   alphaClamp?: number
   /** impostor のローカル空間 → 対象オブジェクト空間への変換 */
   impostorTransform: Matrix4
-  /**
-   * impostor に適用する fog の上限（0〜1）。省略時は fog をそのまま適用する。
-   * 遠くの impostor が背景（fog と同色の山など）に完全に溶けて見えなくなるのを
-   * 防ぐため、1 未満にすると「常に少しだけ背景より手前の色」が残る
-   */
-  fogCap?: number
 }
 
 export interface OctahedralImpostorMaterial extends MeshBasicMaterial {
@@ -323,7 +316,6 @@ export function createOctahedralImpostorMaterial(
 
   if (parameters.useHemiOctahedron) defines.EZ_USE_HEMI_OCTAHEDRON = true
   if (useNormal) defines.EZ_USE_NORMAL = true
-  if (parameters.fogCap != null) defines.IMP_FOG_CAP = parameters.fogCap
 
   const { impostorTransform, spritesPerSide, alphaClamp } = parameters
 
@@ -361,8 +353,6 @@ function overrideMaterialCompilation(
       .replace('#include <normal_fragment_begin>', impostorNormalFragmentBeginShader)
       .replace('#include <normal_fragment_maps>', '// #include <normal_fragment_maps>')
       .replace('#include <map_fragment>', 'diffuseColor *= blendedColor;')
-      // fog の上限を適用できるよう fog_fragment を置き換える
-      .replace('#include <fog_fragment>', impostorFogFragmentShader)
 
     onBeforeCompileBase?.call(material, shader, renderer)
   }
@@ -372,9 +362,8 @@ function overrideMaterialCompilation(
   material.customProgramCacheKey = () => {
     const hemiOcta = !!defines.EZ_USE_HEMI_OCTAHEDRON
     const useNormal = !!defines.EZ_USE_NORMAL
-    const fogCap = defines.IMP_FOG_CAP ?? 'none'
 
-    return `octaimpostor_${hemiOcta}_${useNormal}_fog${fogCap}_${customProgramCacheKeyBase.call(material)}`
+    return `octaimpostor_${hemiOcta}_${useNormal}_${customProgramCacheKeyBase.call(material)}`
   }
 }
 

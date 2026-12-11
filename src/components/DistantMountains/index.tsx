@@ -90,7 +90,8 @@ const fragmentShader = /* glsl */ `
 
     gl_FragColor = vec4(col, 1.0);
 
-    #include <tonemapping_fragment>
+    // トーンマッピングは適用しない（ACES が山を余計に暗くし、fog や木との
+    // 明るさがズレて見えるため）。colorspace_fragment で sRGB 出力にする
     #include <colorspace_fragment>
   }
 `

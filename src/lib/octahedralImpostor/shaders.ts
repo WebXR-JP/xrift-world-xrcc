@@ -274,17 +274,6 @@ export const impostorNormalFragmentBeginShader = /* glsl */ `
 // unlit impostor（MeshBasicMaterial）では法線は不要
 `
 
-/** impostor: fog_fragment の代替（fog の上限 IMP_FOG_CAP を適用できる） */
-export const impostorFogFragmentShader = /* glsl */ `
-#ifdef FOG
-	float impFog = vFogDepth;
-	#ifdef IMP_FOG_CAP
-		impFog = min(impFog, IMP_FOG_CAP);
-	#endif
-	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, impFog );
-#endif
-`
-
 /** impostor: project_vertex の代替（カメラ方向から視点を選んでブレンド投影） */
 export const impostorVertexShader = /* glsl */ `
 vec2 spritesMinusOne = vec2(spritesPerSide - 1.0);
