@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { useXRift } from '@xrift/world-components'
+import { useWorldAudio, useXRift } from '@xrift/world-components'
 
 export interface BackgroundAudioProps {
   /** 音声ファイルのパス（public/からの相対パス） */
@@ -19,84 +19,51 @@ export const BackgroundAudio: React.FC<BackgroundAudioProps> = ({
   autoPlay = true,
 }) => {
   const { baseUrl } = useXRift()
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-  const audioContextRef = useRef<AudioContext | null>(null)
+  const { getContext, getDestination } = useWorldAudio()
   const gainNodeRef = useRef<GainNode | null>(null)
-  const sourceRef = useRef<MediaElementAudioSourceNode | null>(null)
+  const volumeRef = useRef(volume)
+  volumeRef.current = volume
 
   useEffect(() => {
+    if (!autoPlay) return
+
     const audio = new Audio(`${baseUrl}${src}`)
     audio.loop = loop
     audio.crossOrigin = 'anonymous'
-    audioRef.current = audio
 
-    const setupAudioContext = () => {
-      if (audioContextRef.current) return
+    // プラットフォーム共有の AudioContext に接続し「ワールドの音量」を効かせる
+    // 接続: source -> gain -> world destination
+    const context = getContext()
+    const source = context.createMediaElementSource(audio)
+    const gainNode = context.createGain()
+    gainNode.gain.value = volumeRef.current
+    source.connect(gainNode)
+    gainNode.connect(getDestination())
+    gainNodeRef.current = gainNode
 
-      // Web Audio API を使用（iOS対応）
-      const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      const audioContext = new AudioContextClass()
-      audioContextRef.current = audioContext
-
-      // GainNode で音量制御
-      const gainNode = audioContext.createGain()
-      gainNode.gain.value = volume
-      gainNodeRef.current = gainNode
-
-      // Audio要素をソースとして接続
-      const source = audioContext.createMediaElementSource(audio)
-      sourceRef.current = source
-
-      // 接続: source -> gain -> destination
-      source.connect(gainNode)
-      gainNode.connect(audioContext.destination)
+    const handleInteraction = () => {
+      audio.play().catch(() => {})
+      document.removeEventListener('click', handleInteraction)
+      document.removeEventListener('touchstart', handleInteraction)
     }
 
-    const playAudio = async () => {
-      try {
-        setupAudioContext()
-
-        // AudioContext が suspended の場合は resume
-        if (audioContextRef.current?.state === 'suspended') {
-          await audioContextRef.current.resume()
-        }
-
-        await audio.play()
-      } catch {
-        // 自動再生がブロックされた場合、クリック/タッチ時に再生
-        const handleInteraction = async () => {
-          setupAudioContext()
-
-          if (audioContextRef.current?.state === 'suspended') {
-            await audioContextRef.current.resume()
-          }
-
-          audio.play()
-          document.removeEventListener('click', handleInteraction)
-          document.removeEventListener('touchstart', handleInteraction)
-        }
-        document.addEventListener('click', handleInteraction)
-        document.addEventListener('touchstart', handleInteraction)
-      }
-    }
-
-    if (autoPlay) {
-      playAudio()
-    }
+    // 自動再生がブロックされた場合はクリック/タッチ時に再生
+    audio.play().catch(() => {
+      document.addEventListener('click', handleInteraction)
+      document.addEventListener('touchstart', handleInteraction)
+    })
 
     return () => {
+      document.removeEventListener('click', handleInteraction)
+      document.removeEventListener('touchstart', handleInteraction)
       audio.pause()
       audio.src = ''
-      audioRef.current = null
-
-      if (audioContextRef.current) {
-        audioContextRef.current.close()
-        audioContextRef.current = null
-      }
+      // 共有 AudioContext は close / suspend しない（他の音も止まるため）
+      source.disconnect()
+      gainNode.disconnect()
       gainNodeRef.current = null
-      sourceRef.current = null
     }
-  }, [baseUrl, src, loop, autoPlay, volume])
+  }, [baseUrl, src, loop, autoPlay, getContext, getDestination])
 
   // 音量変更時の処理
   useEffect(() => {

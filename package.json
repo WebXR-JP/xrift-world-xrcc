@@ -53,6 +53,6 @@
     "access": "public"
   },
   "dependencies": {
-    "@xrift/world-components": "^0.75.0"
+    "@xrift/world-components": "^0.77.0"
   }
 }
